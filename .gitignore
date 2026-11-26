@@ -42,5 +42,7 @@ Thumbs.db
 # Logs
 logs/
 
+src/test/
+
 # Local sensitive config (API keys)
 application-local.yml

@@ -11,3 +11,9 @@
 mvn -DskipTests package
 java -jar target\qc-agent-0.0.1-SNAPSHOT.jar
 ```
+
+## API 文档（Swagger）
+启动应用后打开：
+
+- **Swagger UI（在线调试）**：http://localhost:8080/swagger-ui.html
+- **OpenAPI JSON**：http://localhost:8080/v3/api-docs

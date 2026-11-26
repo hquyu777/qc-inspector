@@ -4,9 +4,18 @@ server:
 spring:
   application:
     name: qc-agent
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
   config:
     # 本地敏感配置（API Key 等）放 application-local.yml（已 gitignore），加载后覆盖本文件占位符
     import: optional:classpath:application-local.yml
+  datasource:
+    # 密码等敏感信息在 application-local.yml；无库时可改用环境变量 PG_URL / PG_USERNAME / PG_PASSWORD
+    url: ${PG_URL:jdbc:postgresql://localhost:5433/qc}
+    username: ${PG_USERNAME:qc}
+    password: ${PG_PASSWORD:}
   ai:
     # 智谱 GLM（OpenAI 兼容协议）。Key 在 application-local.yml 或环境变量 OPENAI_API_KEY 中，勿写明文于此
     openai:
@@ -21,7 +30,32 @@ spring:
         embeddings-path: /embeddings
         options:
           model: ${OPENAI_EMBEDDING_MODEL:embedding-3}
+          dimensions: ${OPENAI_EMBEDDING_DIMENSIONS:1024}   # 与表列 vector(1024) 对齐
+    vectorstore:
+      pgvector:
+        table-name: qc_chunk
+        dimensions: 1024            # 与表列 vector(1024) 一致
+        distance-type: COSINE_DISTANCE
+        index-type: HNSW
+        # 表结构手动维护（vector_store 表已手动创建），故不开启 initialize-schema
+        initialize-schema: false
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
 
 logging:
   level:
     com.qcagent: DEBUG
+
+qc:
+  ingestion:
+    chunk-size: 100       # 单分片目标长度（字符）
+    chunk-overlap: 30     # 相邻分片重叠长度
+    cleaning-strategy: basic      # 清洗策略：basic | minimal | html
+    splitting-strategy: dialogue # 分片策略：recursive | token | fixed | dialogue
+    token-chunk-size: 800         # token 分片策略的目标 token 数
+    token-min-chunk-size: 100     # token 分片策略的最小 token 数
+    # 单文档上限由 IngestRequest 的 @Size 校验控制（500000 字符）
