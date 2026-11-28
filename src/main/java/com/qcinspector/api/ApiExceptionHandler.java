@@ -1,4 +1,4 @@
-package com.qcagent.api;
+package com.qcinspector.api;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.MethodArgumentNotValidException;

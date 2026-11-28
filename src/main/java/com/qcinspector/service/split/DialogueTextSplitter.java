@@ -1,4 +1,4 @@
-package com.qcagent.service.split;
+package com.qcinspector.service.split;
 
 import org.springframework.stereotype.Component;
 

@@ -1,4 +1,4 @@
-package com.qcagent.service.clean;
+package com.qcinspector.service.clean;
 
 /**
  * 清洗策略接口。实现类以 bean 名作为策略名注册，运行时按名选择：

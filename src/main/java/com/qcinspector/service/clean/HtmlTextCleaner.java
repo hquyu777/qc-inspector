@@ -1,4 +1,4 @@
-package com.qcagent.service.clean;
+package com.qcinspector.service.clean;
 
 import org.springframework.stereotype.Component;
 

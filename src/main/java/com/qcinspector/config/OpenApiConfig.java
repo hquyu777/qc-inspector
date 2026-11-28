@@ -1,4 +1,4 @@
-package com.qcagent.config;
+package com.qcinspector.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -12,10 +12,10 @@ import org.springframework.context.annotation.Configuration;
 public class OpenApiConfig {
 
     @Bean
-    public OpenAPI qcAgentOpenApi() {
+    public OpenAPI qcInspectorOpenApi() {
         return new OpenAPI().info(new Info()
-                .title("qc-agent API")
-                .description("智能质检 Agent：文档入库（清洗 → 分片 → 向量化 → pgvector）与向量检索")
+                .title("qc-inspector API")
+                .description("通话质检系统：文档入库（清洗 → 分片 → 向量化 → pgvector）与向量检索")
                 .version("v1"));
     }
 }

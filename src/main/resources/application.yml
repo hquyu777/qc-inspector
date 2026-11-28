@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: qc-agent
+    name: qc-inspector
   servlet:
     multipart:
       max-file-size: 20MB
@@ -48,7 +48,7 @@ springdoc:
 
 logging:
   level:
-    com.qcagent: DEBUG
+    com.qcinspector: DEBUG
 
 qc:
   ingestion:

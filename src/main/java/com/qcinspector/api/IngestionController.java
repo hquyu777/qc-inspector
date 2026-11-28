@@ -1,9 +1,9 @@
-package com.qcagent.api;
+package com.qcinspector.api;
 
-import com.qcagent.api.dto.IngestRequest;
-import com.qcagent.api.dto.IngestResult;
-import com.qcagent.api.dto.ImportResult;
-import com.qcagent.service.IngestionService;
+import com.qcinspector.api.dto.IngestRequest;
+import com.qcinspector.api.dto.IngestResult;
+import com.qcinspector.api.dto.ImportResult;
+import com.qcinspector.service.IngestionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;

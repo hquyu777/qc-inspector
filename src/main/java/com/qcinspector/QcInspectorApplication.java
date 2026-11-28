@@ -1,12 +1,12 @@
-package com.qcagent;
+package com.qcinspector;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class QcAgentApplication {
+public class QcInspectorApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(QcAgentApplication.class, args);
+        SpringApplication.run(QcInspectorApplication.class, args);
     }
 }

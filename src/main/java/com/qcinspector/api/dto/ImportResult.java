@@ -1,4 +1,4 @@
-package com.qcagent.api.dto;
+package com.qcinspector.api.dto;
 
 import java.util.List;
 

@@ -11,11 +11,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.qcagent</groupId>
-    <artifactId>qc-agent</artifactId>
+    <groupId>com.qcinspector</groupId>
+    <artifactId>qc-inspector</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>qc-agent</name>
-    <description>基于 Spring AI 的智能质检 Agent：文本 → 分句 → 向量召回 → 大模型判定 → 打分报告</description>
+    <name>qc-inspector</name>
+    <description>基于 Spring AI 的通话质检系统（编排式工作流，非自主 Agent）：文本 → 分句 → 向量召回 → 大模型判定 → 打分报告</description>
 
     <properties>
         <java.version>21</java.version>

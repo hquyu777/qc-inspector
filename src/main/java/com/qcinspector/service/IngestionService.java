@@ -1,10 +1,10 @@
-package com.qcagent.service;
+package com.qcinspector.service;
 
-import com.qcagent.api.dto.ImportResult;
-import com.qcagent.api.dto.IngestResult;
-import com.qcagent.service.clean.TextCleaningStrategy;
-import com.qcagent.service.excel.ExcelDialogueParser;
-import com.qcagent.service.split.TextSplittingStrategy;
+import com.qcinspector.api.dto.ImportResult;
+import com.qcinspector.api.dto.IngestResult;
+import com.qcinspector.service.clean.TextCleaningStrategy;
+import com.qcinspector.service.excel.ExcelDialogueParser;
+import com.qcinspector.service.split.TextSplittingStrategy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;

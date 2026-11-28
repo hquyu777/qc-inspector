@@ -1,4 +1,4 @@
-package com.qcagent.service.excel;
+package com.qcinspector.service.excel;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
