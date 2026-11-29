@@ -31,14 +31,14 @@ spring:
         options:
           model: ${OPENAI_EMBEDDING_MODEL:embedding-3}
           dimensions: ${OPENAI_EMBEDDING_DIMENSIONS:1024}   # 与表列 vector(1024) 对齐
-    vectorstore:
-      pgvector:
-        table-name: qc_chunk
-        dimensions: 1024            # 与表列 vector(1024) 一致
-        distance-type: COSINE_DISTANCE
-        index-type: HNSW
-        # 表结构手动维护（vector_store 表已手动创建），故不开启 initialize-schema
-        initialize-schema: false
+    # vectorstore:
+    #   pgvector:
+    #     table-name: qc_chunk
+    #     dimensions: 1024            # 与表列 vector(1024) 一致
+    #     distance-type: COSINE_DISTANCE
+    #     index-type: HNSW
+    #     # 表结构手动维护（vector_store 表已手动创建），故不开启 initialize-schema
+    #     initialize-schema: false
 springdoc:
   api-docs:
     path: /v3/api-docs
@@ -46,11 +46,31 @@ springdoc:
     path: /swagger-ui.html
     operations-sorter: method
 
+# MyBatis-Plus（qc_call / qc_sample 数据访问；qc_chunk 由 Spring AI PgVectorStore 自己管理，不走 MP）
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true          # order_id → orderId
+    arg-name-based-constructor-auto-mapping: true   # 查询投影直接映射到 record 构造器
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl   # SQL 走 slf4j（DEBUG 可见）
+  global-config:
+    banner: false
+
 logging:
   level:
     com.qcinspector: DEBUG
 
 qc:
+  minio:
+    # S3 API 地址（9001 是管理控制台，程序不连）；密钥在 application-local.yml 或环境变量
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    access-key: ${MINIO_ACCESS_KEY:}
+    secret-key: ${MINIO_SECRET_KEY:}
+    bucket: ${MINIO_BUCKET:qc-audio}      # 桶已手工创建，不存在时启动自动补建
+  sample:
+    embed-batch-size: 64  #  向量化单批条数（需要考虑向量模型提供商的限制）
+  recall:
+    embed-batch-size: 64       # 对话轮次向量化单批条数（RuleRecallService）
+    similarity-threshold: 0.8  # 与样例句的余弦相似度阈值，超过即召回该样例所属规则
   ingestion:
     chunk-size: 100       # 单分片目标长度（字符）
     chunk-overlap: 30     # 相邻分片重叠长度
