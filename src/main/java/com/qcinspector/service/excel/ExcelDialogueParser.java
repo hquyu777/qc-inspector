@@ -32,10 +32,6 @@ public class ExcelDialogueParser {
 
     private final DataFormatter formatter = new DataFormatter();
 
-    /** 解析结果行：rowNumber 为 1-based Excel 行号（含表头偏移） */
-    public record ParsedRow(int rowNumber, String docId, String text, Map<String, Object> metadata) {
-    }
-
     public List<ParsedRow> parse(InputStream in) throws IOException {
         try (Workbook workbook = WorkbookFactory.create(in)) {
             Sheet sheet = workbook.getSheetAt(0);

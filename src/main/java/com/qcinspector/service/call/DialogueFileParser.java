@@ -23,14 +23,14 @@ import java.util.regex.Pattern;
  * 预计录音时长: 14.1 分钟（按 140 字/分钟）
  * --------------------------------------------------------
  * 营业员1：您好，中国移动XX营业厅，请问您需要办理什么业务？
- * 顾客1：我想把套餐降一下……
+ * 用户1：我想把套餐降一下……
  * </pre>
  *
  * 实测口径（与文件头声明一致）：
  *  - 对话轮次 = 对话行数
  *  - 字数 = 对话行字符数总和（含说话人前缀）
  * 文件头声明值仅用于一致性告警，入库统计以解析实算为准。
- * 说话人正则与 DialogueTextSplitter 保持同一族口径。
+ * 说话人正则统一收敛在 DialogueRoles；解析结果见 {@link ParsedCall} / {@link DialogueLine}。
  */
 @Component
 public class DialogueFileParser {
@@ -39,26 +39,6 @@ public class DialogueFileParser {
     private static final Pattern HEADER_LINE = Pattern.compile("^(.+?)[:：]\\s*(.*)$");
     /** 分隔线：若干连续 '-' */
     private static final Pattern SEPARATOR_LINE = Pattern.compile("^-{5,}$");
-    /** 说话人行：角色名（常见业务角色）+ 可选数字编号 + 冒号 + 内容，与 DialogueTextSplitter 同族 */
-    private static final Pattern SPEAKER_LINE = Pattern.compile(
-            "^(营业员|坐席|客服|顾问|店员|经理|顾客|客户|用户|买家|卖家)(\\d*)\\s*[:：]\\s*(.*)$");
-
-    /** 解析结果：header 元数据 + 对话行 + 实算统计 */
-    public record ParsedCall(
-            String orderId,             // 单号 → qc_call.order_id
-            String type,                // 类型（规范/扩展单…）→ 表无对应列，随原文件留存
-            String businessCategory,    // 业务分类（个人/政企…）→ 表无对应列，随原文件留存
-            String businessScenario,    // 业务场景 → qc_call.business_type
-            String declaredDuration,    // 预计录音时长原文 → 表无对应列，随原文件留存
-            Integer declaredTurnCount,  // 文件头「对话轮次」声明值
-            Integer declaredCharCount,  // 文件头「字数」声明值
-            List<DialogueLine> dialogue,
-            int turnCount,              // 实算：对话行数
-            int charCount               // 实算：对话行字符数总和（含说话人前缀）
-    ) {}
-
-    /** 一条发言：说话人（角色+编号，如 营业员1）+ 内容 */
-    public record DialogueLine(String speaker, String content) {}
 
     /** 解析原始文件字节（UTF-8），格式不合法抛 IllegalArgumentException */
     public ParsedCall parse(byte[] bytes) {
@@ -88,10 +68,11 @@ public class DialogueFileParser {
                     }
                 }
             }
-            Matcher s = SPEAKER_LINE.matcher(line);
+            Matcher s = DialogueRoles.SPEAKER_LINE.matcher(line);
             if (s.matches()) {
                 inDialogue = true;
-                dialogue.add(new DialogueLine(s.group(1) + s.group(2), s.group(3).strip()));
+                String role = DialogueRoles.normalize(s.group(1));
+                dialogue.add(new DialogueLine(role + s.group(2), s.group(3).strip()));
             } else if (!dialogue.isEmpty()) {
                 // 无说话人前缀：视为上一条发言的续行（与 DialogueTextSplitter 口径一致）
                 DialogueLine last = dialogue.get(dialogue.size() - 1);

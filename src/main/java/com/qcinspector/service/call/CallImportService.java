@@ -2,9 +2,9 @@ package com.qcinspector.service.call;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.qcinspector.api.dto.CallImportBatchResult;
+import com.qcinspector.api.dto.FileResult;
 import com.qcinspector.entity.QcCall;
 import com.qcinspector.mapper.QcCallMapper;
-import com.qcinspector.service.call.DialogueFileParser.ParsedCall;
 import com.qcinspector.service.storage.MinioStorageService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,25 +36,6 @@ import java.util.List;
 public class CallImportService {
 
     private static final Logger log = LoggerFactory.getLogger(CallImportService.class);
-
-    /** status: IMPORTED 已导入 / DUPLICATE 内容重复跳过 */
-    public record CallImportResult(
-            String status,
-            String orderId,
-            String objectKey,
-            long fileSize,
-            int charCount,
-            int turnCount,
-            String message
-    ) {
-        public static CallImportResult imported(String orderId, String objectKey, long fileSize, int charCount, int turnCount) {
-            return new CallImportResult("IMPORTED", orderId, objectKey, fileSize, charCount, turnCount, null);
-        }
-
-        public static CallImportResult duplicate(String orderId, String objectKey, String message) {
-            return new CallImportResult("DUPLICATE", orderId, objectKey, 0, 0, 0, message);
-        }
-    }
 
     private final DialogueFileParser parser;
     private final MinioStorageService storage;
@@ -151,7 +132,7 @@ public class CallImportService {
             throw new IllegalArgumentException("请上传至少一个 .txt 对话文件");
         }
         long start = System.currentTimeMillis();
-        List<CallImportBatchResult.FileResult> rows = new ArrayList<>(files.size());
+        List<FileResult> rows = new ArrayList<>(files.size());
         int imported = 0;
         int duplicate = 0;
         int failed = 0;
@@ -171,11 +152,11 @@ public class CallImportService {
                 } else {
                     duplicate++;
                 }
-                rows.add(new CallImportBatchResult.FileResult(
+                rows.add(new FileResult(
                         fileName, r.status(), r.orderId(), r.objectKey(), r.message()));
             } catch (RuntimeException | java.io.IOException e) {
                 failed++;
-                rows.add(new CallImportBatchResult.FileResult(
+                rows.add(new FileResult(
                         fileName, "FAILED", null, null, e.getMessage()));
                 log.warn("file={} import failed: {}", fileName, e.getMessage());
             }

@@ -25,7 +25,7 @@ public class TokenCountTextSplitter implements TextSplittingStrategy {
     }
 
     @Override
-    public List<TextSplittingStrategy.SplitChunk> split(String text) {
+    public List<SplitChunk> split(String text) {
         if (text == null || text.isBlank()) {
             return List.of();
         }

@@ -48,9 +48,6 @@ public class QcSampleTool {
         this.embedBatchSize = embedBatchSize;
     }
 
-    /** 待处理样例行：id + content */
-    private record PendingSample(long id, String content) {}
-
     /**
      * content_hash 计算，与入库 SQL 的 encode(sha256(convert_to(txt,'UTF8')),'hex') 逐字节一致：
      * UTF-8 字节 → SHA-256 → 小写 hex（恒 64 字符）。

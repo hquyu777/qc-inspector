@@ -1,6 +1,6 @@
 -- ============================================================
 -- qc-inspector 数据库结构（DDL 唯一权威来源）
--- 版本 v1.3 / 2026-11-29
+-- 版本 v1.4 / 2026-12-01
 -- ------------------------------------------------------------
 -- 用法：DBeaver 里整段执行。全文件幂等，可重复运行。
 -- 说明：其他文档（README / 设计说明 / 每日细则）中的 DDL 均为片段摘录，
@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS qc_rule (
     always_check boolean      DEFAULT false,
     severity     smallint     DEFAULT 3,
     weight       numeric(4,2) DEFAULT 1.0,
-    enabled      boolean      DEFAULT true
+    enabled      boolean      DEFAULT true,
+    status_cd    smallint     NOT NULL DEFAULT 1000,
+    CONSTRAINT ck_qc_rule_status_cd CHECK (status_cd IN (1000, 2000))
 );
 
 COMMENT ON TABLE  qc_rule IS '质检规则定义。业务可配置，变更不需重启应用。评测时按 name 与标注类型名对齐';
@@ -45,6 +47,7 @@ COMMENT ON COLUMN qc_rule.always_check IS '是否每单必检，不依赖检索�
 COMMENT ON COLUMN qc_rule.severity     IS '严重程度，1-5，5 最严重。仅用于报告排序与展示，不参与扣分计算';
 COMMENT ON COLUMN qc_rule.weight       IS '扣分权重，默认 1.0。多条规则命中时按此累加；Demo 阶段可各规则独立展示不汇总';
 COMMENT ON COLUMN qc_rule.enabled      IS '是否启用，默认 true。false 时不进入判定流程，也不进候选集';
+COMMENT ON COLUMN qc_rule.status_cd    IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
 
 
 -- ============================================================
@@ -59,7 +62,9 @@ CREATE TABLE IF NOT EXISTS qc_sample (
     note          text,
     source_call   varchar(32),
     created_by    varchar(32),
-    embedding     vector(1024)
+    embedding     vector(1024),
+    status_cd     smallint     NOT NULL DEFAULT 1000,
+    CONSTRAINT ck_qc_sample_status_cd CHECK (status_cd IN (1000, 2000))
 );
 
 COMMENT ON TABLE  qc_sample IS '典型违规/合规样例。正负例必须配对存在；只有正例时模型会形成「这类词都违规」的刻板印象。few-shot 一次取 2 正 2 负';
@@ -73,6 +78,7 @@ COMMENT ON COLUMN qc_sample.note         IS '标注理由，说明为何判违�
 COMMENT ON COLUMN qc_sample.source_call  IS '来源受理单号，可追溯到具体一通通话。人工构造填 construct。用于回答「这些样例哪来的」';
 COMMENT ON COLUMN qc_sample.created_by   IS '标注人标识或来源系统。用于区分人工标注与批量构造';
 COMMENT ON COLUMN qc_sample.embedding    IS '文本向量，维度须与 embedding 模型一致（当前 1024）。由应用批量写入，入库时可为 NULL。暂不建 HNSW 索引——样例库低于 1000 条时顺序扫描更快';
+COMMENT ON COLUMN qc_sample.status_cd    IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
 
 
 -- ============================================================
@@ -95,7 +101,9 @@ CREATE TABLE IF NOT EXISTS qc_call (
     score         numeric(5,2),
     error_msg     text,
     created_at    timestamptz  DEFAULT now(),
-    judged_at     timestamptz
+    judged_at     timestamptz,
+    status_cd     smallint     NOT NULL DEFAULT 1000,
+    CONSTRAINT ck_qc_call_status_cd CHECK (status_cd IN (1000, 2000))
 );
 
 COMMENT ON TABLE  qc_call IS '受理单主表。记录对话文件存储位置与判定汇总，同时作为前端列表页的主表。明细判定结果落在 qc_result，列表页只读本表';
@@ -117,6 +125,7 @@ COMMENT ON COLUMN qc_call.score         IS '质检得分，百分制，两位小
 COMMENT ON COLUMN qc_call.error_msg     IS '失败原因。status = FAILED 时写入异常摘要，供排查与重试判断';
 COMMENT ON COLUMN qc_call.created_at    IS '记录创建时间，默认 now()。用于统计导入吞吐';
 COMMENT ON COLUMN qc_call.judged_at     IS '判定完成时间。减去 created_at 即单通处理耗时，用于性能观测';
+COMMENT ON COLUMN qc_call.status_cd     IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
 
 
 -- ============================================================
@@ -130,6 +139,46 @@ CREATE        INDEX IF NOT EXISTS idx_call_order       ON qc_call(order_id);
 -- 暂不建向量索引：qc_sample 少于 1000 条时顺序扫描仅 10-30ms（瓶颈是内存带宽），
 -- HNSW 图遍历是随机访问反而更慢。超过 1000 条再执行：
 -- CREATE INDEX idx_sample_emb ON qc_sample USING hnsw (embedding vector_cosine_ops);
+
+
+-- ============================================================
+-- 5. qc_result  明细判定结果（一条规则一行，重判覆盖：先删后插）
+-- ============================================================
+CREATE TABLE IF NOT EXISTS qc_result (
+    id          bigserial PRIMARY KEY,
+    call_id     bigint      NOT NULL REFERENCES qc_call(id),
+    order_id    varchar(32) NOT NULL,
+    rule_code   varchar(32) NOT NULL,
+    rule_name   varchar(64),
+    strategy    varchar(16),
+    path        varchar(16) NOT NULL,
+    verdict     varchar(16) NOT NULL,
+    evidence    integer[],
+    reason      text,
+    tokens      int,
+    latency_ms  bigint,
+    created_at  timestamptz DEFAULT now(),
+    status_cd   smallint    NOT NULL DEFAULT 1000,
+    CONSTRAINT ck_qc_result_status_cd CHECK (status_cd IN (1000, 2000)),
+    CONSTRAINT uk_result_call_rule UNIQUE (call_id, rule_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_result_call  ON qc_result(call_id);
+CREATE INDEX IF NOT EXISTS idx_result_order ON qc_result(order_id);
+
+COMMENT ON TABLE  qc_result IS '明细判定结果：每次判定一条规则一行，重判覆盖（先删后插）。判定汇总冗余在 qc_call（hit_count/score），列表页只读主表，详情页 join 本表';
+COMMENT ON COLUMN qc_result.call_id    IS '受理单主键，外键指向 qc_call.id';
+COMMENT ON COLUMN qc_result.order_id   IS '受理单号冗余（与 qc_call.order_id 一致），便于按业务单号直查明细，免 join';
+COMMENT ON COLUMN qc_result.rule_code  IS '规则编码';
+COMMENT ON COLUMN qc_result.rule_name  IS '规则名称快照（判定时的名字，规则改名不影响历史明细展示）';
+COMMENT ON COLUMN qc_result.strategy   IS '判定策略快照：KEYWORD_ONLY / WINDOW_ONLY / LLM_ONLY';
+COMMENT ON COLUMN qc_result.path       IS '实际执行路径：KEYWORD 关键词直判 / LLM 大模型判定 / UNKNOWN 未知策略';
+COMMENT ON COLUMN qc_result.verdict    IS '判定结论：HIT 命中违规 / MISS 未命中 / UNKNOWN 无法判定（引用校验不过或模型异常降级）';
+COMMENT ON COLUMN qc_result.evidence   IS '依据句 seq 数组（int[]，全局编号，与对话轮次 seq 对齐）';
+COMMENT ON COLUMN qc_result.reason     IS '判定理由（LLM 输出或关键词匹配说明）';
+COMMENT ON COLUMN qc_result.tokens     IS '本次 LLM 调用消耗 token（关键词策略为 0）';
+COMMENT ON COLUMN qc_result.latency_ms IS '单规则判定耗时（毫秒）';
+COMMENT ON COLUMN qc_result.status_cd  IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000';
 
 
 -- ============================================================
@@ -149,6 +198,15 @@ CREATE        INDEX IF NOT EXISTS idx_call_order       ON qc_call(order_id);
 --                   原因：object_key 是按 order_id 生成的内部规范路径，不可读，
 --                   前端列表页与业务对账都需要一个人类可识别的原始文件名
 --
+-- v1.4  2026-12-01  三表统一新增 status_cd smallint NOT NULL DEFAULT 1000
+-- v1.5  2026-12-01  新增 qc_result 明细判定结果表（结构化输出已定稿：
+--                   verdict/evidence/reason/path/tokens/latency_ms；冗余 order_id 业务单号）；
+--                   判定完成回写 qc_call（status=DONE、hit_count、score、judged_at）
+--                   取值：1000=有效，2000=失效（逻辑删除）；CHECK 约束禁止其他值
+--                   本版仅改 DDL：应用查询尚未接入过滤，唯一索引仍覆盖失效记录，
+--                   因此 status_cd=2000 后同一业务键（order_id / rule_code+content_hash）
+--                   仍不可重新插入；如需支持重建，后续再改部分唯一索引
+--
 -- 附注 A（v1.0 → v1.1 升级，已建过旧表时手工执行一次）：
 --   ALTER TABLE qc_sample ALTER COLUMN label TYPE varchar(16);
 --
@@ -156,9 +214,26 @@ CREATE        INDEX IF NOT EXISTS idx_call_order       ON qc_call(order_id);
 --   ALTER TABLE qc_call ADD COLUMN original_name varchar(255);
 --   COMMENT ON COLUMN qc_call.original_name IS '上传时的原始文件名（含扩展名），用于溯源与前端展示。注意：真实业务文件名常含手机号、姓名、坐席工号等个人信息，展示前必须脱敏，禁止直接对外输出';
 --
+-- 附注 C（v1.3 → v1.4 升级，已建过旧表时手工执行一次）：
+--   ALTER TABLE qc_rule   ADD COLUMN status_cd smallint NOT NULL DEFAULT 1000;
+--   ALTER TABLE qc_sample ADD COLUMN status_cd smallint NOT NULL DEFAULT 1000;
+--   ALTER TABLE qc_call   ADD COLUMN status_cd smallint NOT NULL DEFAULT 1000;
+--   ALTER TABLE qc_rule   ADD CONSTRAINT ck_qc_rule_status_cd   CHECK (status_cd IN (1000, 2000));
+--   ALTER TABLE qc_sample ADD CONSTRAINT ck_qc_sample_status_cd CHECK (status_cd IN (1000, 2000));
+--   ALTER TABLE qc_call   ADD CONSTRAINT ck_qc_call_status_cd   CHECK (status_cd IN (1000, 2000));
+--   COMMENT ON COLUMN qc_rule.status_cd   IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
+--   COMMENT ON COLUMN qc_sample.status_cd IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
+--   COMMENT ON COLUMN qc_call.status_cd   IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
 --
--- 待建（暂缓，等 M3 结构化输出定稿后再确定字段）：
---   qc_result  明细判定结果，一条规则一行，含 hit / evidence(句号数组) /
---              reason / path(KEYWORD|LLM|UNKNOWN) / tokens / latency_ms
---              主键 (call_id, rule_code)，call_id 外键指向 qc_call.id
+-- 附注 D（v1.5 qc_result 补 order_id：已建过 qc_result 的库手工执行一次；空表可跳过回填）：
+--   ALTER TABLE qc_result ADD COLUMN order_id varchar(32);
+--   UPDATE qc_result r SET order_id = c.order_id FROM qc_call c WHERE r.call_id = c.id;
+--   ALTER TABLE qc_result ALTER COLUMN order_id SET NOT NULL;
+--   CREATE INDEX IF NOT EXISTS idx_result_order ON qc_result(order_id);
+--
+--
+-- 已建（v1.5 定稿，原「待建」条目移除）：
+--   qc_result  明细判定结果，一条规则一行：call_id(外键)/order_id(冗余单号)/rule_code/rule_name/
+--              strategy/path(KEYWORD|LLM|UNKNOWN)/verdict(HIT|MISS|UNKNOWN)/evidence(句号数组)/
+--              reason/tokens/latency_ms/status_cd；uk(call_id, rule_code)
 -- ============================================================

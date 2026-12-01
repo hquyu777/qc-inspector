@@ -44,6 +44,8 @@ public class QcCall {
     private String errorMsg;
     private OffsetDateTime createdAt;
     private OffsetDateTime judgedAt;
+    /** 逻辑状态标记：1000=有效，2000=失效（逻辑删除）。插入不赋值走 DB 默认；过滤由 MP 全局逻辑删除配置生效 */
+    private Integer statusCd;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -79,4 +81,6 @@ public class QcCall {
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
     public OffsetDateTime getJudgedAt() { return judgedAt; }
     public void setJudgedAt(OffsetDateTime judgedAt) { this.judgedAt = judgedAt; }
+    public Integer getStatusCd() { return statusCd; }
+    public void setStatusCd(Integer statusCd) { this.statusCd = statusCd; }
 }

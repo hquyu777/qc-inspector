@@ -27,8 +27,10 @@ import java.util.regex.Pattern;
  * 顾客1：我想把套餐降一下……
  * </pre>
  *
- * 解析口径与 DialogueTextSplitter / DialogueFileParser 同族：
- *  - 说话人行 = 角色名（常见业务角色）+ 可选数字编号 + 全角/半角冒号 + 内容
+ * 解析口径（说话人正则与角色归一化统一收敛在 DialogueRoles）：
+ *  - 说话人行 = 角色名（历史同义写法均可）+ 可选数字编号 + 全角/半角冒号 + 内容
+ *  - 角色全局规范为「营业员 / 用户」两种：坐席/客服/顾问/店员/经理/卖家 → 营业员，
+ *    顾客/客户/买家 → 用户
  *  - 无说话人前缀的行视为上一句的续行，并回该句 content
  *  - seq 全局从 1 编号、永不重排（引用校验/证据句号以此为准）
  */
@@ -41,9 +43,6 @@ public class DialogueTurnParser {
     private static final Pattern HEADER_LINE = Pattern.compile("^(.+?)[:：]\\s*(.*)$");
     /** 分隔线：若干连续 '-' */
     private static final Pattern SEPARATOR_LINE = Pattern.compile("^-{5,}$");
-    /** 说话人行：角色名 + 可选数字编号 + 冒号 + 内容 */
-    private static final Pattern SPEAKER_LINE = Pattern.compile(
-            "^(营业员|坐席|客服|顾问|店员|经理|顾客|客户|用户|买家|卖家)(\\d*)\\s*[:：]\\s*(.*)$");
 
     private final QcCallMapper callMapper;
     private final MinioStorageService storage;
@@ -70,10 +69,10 @@ public class DialogueTurnParser {
             if (line.isEmpty()) {
                 continue;
             }
-            Matcher speaker = SPEAKER_LINE.matcher(line);
+            Matcher speaker = DialogueRoles.SPEAKER_LINE.matcher(line);
             if (speaker.matches()) {
                 int seq = turns.size() + 1;
-                String role = speaker.group(1);
+                String role = DialogueRoles.normalize(speaker.group(1));
                 String speakerName = role + speaker.group(2);
                 turns.add(new DialogueTurn(seq, role, speakerName, speaker.group(3).strip()));
             } else if (!turns.isEmpty()) {

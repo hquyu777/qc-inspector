@@ -29,6 +29,8 @@ public class QcSample {
     private String sourceCall;
     /** 标注人标识或来源系统 */
     private String createdBy;
+    /** 逻辑状态标记：1000=有效，2000=失效（逻辑删除）。插入不赋值走 DB 默认；过滤由 MP 全局逻辑删除配置生效 */
+    private Integer statusCd;
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -46,4 +48,6 @@ public class QcSample {
     public void setSourceCall(String sourceCall) { this.sourceCall = sourceCall; }
     public String getCreatedBy() { return createdBy; }
     public void setCreatedBy(String createdBy) { this.createdBy = createdBy; }
+    public Integer getStatusCd() { return statusCd; }
+    public void setStatusCd(Integer statusCd) { this.statusCd = statusCd; }
 }

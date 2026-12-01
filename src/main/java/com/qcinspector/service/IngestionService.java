@@ -2,8 +2,11 @@ package com.qcinspector.service;
 
 import com.qcinspector.api.dto.ImportResult;
 import com.qcinspector.api.dto.IngestResult;
+import com.qcinspector.api.dto.RowFailure;
 import com.qcinspector.service.clean.TextCleaningStrategy;
 import com.qcinspector.service.excel.ExcelDialogueParser;
+import com.qcinspector.service.excel.ParsedRow;
+import com.qcinspector.service.split.SplitChunk;
 import com.qcinspector.service.split.TextSplittingStrategy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -85,7 +88,7 @@ public class IngestionService {
         if (cleaned.isBlank()) {
             throw new IllegalArgumentException("清洗后内容为空，无可入库文本");
         }
-        List<TextSplittingStrategy.SplitChunk> chunks = splitter.split(cleaned);
+        List<SplitChunk> chunks = splitter.split(cleaned);
         if (chunks.isEmpty()) {
             throw new IllegalArgumentException("分片结果为空");
         }
@@ -137,16 +140,16 @@ public class IngestionService {
         }
 
         long start = System.currentTimeMillis();
-        List<ExcelDialogueParser.ParsedRow> rows;
+        List<ParsedRow> rows;
         try {
             rows = parser.parse(file.getInputStream());
         } catch (IOException e) {
             throw new IllegalArgumentException("文件解析失败: " + e.getMessage());
         }
 
-        List<ImportResult.RowFailure> failures = new ArrayList<>();
+        List<RowFailure> failures = new ArrayList<>();
         int success = 0;
-        for (ExcelDialogueParser.ParsedRow row : rows) {
+        for (ParsedRow row : rows) {
             try {
                 if (row.docId().isEmpty()) {
                     throw new IllegalArgumentException("单号为空");
@@ -154,7 +157,7 @@ public class IngestionService {
                 ingest(row.docId(), null, row.text(), row.metadata(), cleaningStrategy, splittingStrategy);
                 success++;
             } catch (IllegalArgumentException e) {
-                failures.add(new ImportResult.RowFailure(row.rowNumber(), row.docId(), e.getMessage()));
+                failures.add(new RowFailure(row.rowNumber(), row.docId(), e.getMessage()));
                 log.warn("row={} docId={} import failed: {}", row.rowNumber(), row.docId(), e.getMessage());
             }
         }

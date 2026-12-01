@@ -54,6 +54,10 @@ mybatis-plus:
     log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl   # SQL 走 slf4j（DEBUG 可见）
   global-config:
     banner: false
+    db-config:
+      logic-delete-field: statusCd   # 三表统一的逻辑删除字段 status_cd（smallint）
+      logic-not-delete-value: 1000   # 1000=有效：MP 自动为 BaseMapper 查询/更新追加此过滤
+      logic-delete-value: 2000       # 2000=失效（逻辑删除）；手写 @Select SQL 需自行补 status_cd=1000
 
 logging:
   level:
@@ -70,12 +74,20 @@ qc:
     embed-batch-size: 64  #  向量化单批条数（需要考虑向量模型提供商的限制）
   recall:
     embed-batch-size: 64       # 对话轮次向量化单批条数（RuleRecallService）
-    similarity-threshold: 0.8  # 与样例句的余弦相似度阈值，超过即召回该样例所属规则
+    exclude-roles: 用户   # 不参与召回的角色：角色全局规范为 营业员/用户 两种，只比对营业员话语
+    aggregation:               # 规则级聚合判定：maxSim ≥ strong 直接召回；否则 maxSim ≥ support 且佐证句数达标召回
+      strong-similarity: 0.9  # 单句强命中阈值
+      support-similarity: 0.8 # 支撑命中下限（候选池只收 sim ≥ 此值的比对）
+      support-count: 2         # 支撑命中所需的不同对话句数
+  judge:                       # 规则判定（RuleJudgeService）
+    precise-window: 3          # PRECISE 型位置窗口：关键词须出现在首尾各 N 轮（营业员话语）
+    context-window: 3          # WINDOW_ONLY 型证据窗口半径：召回种子句前后各 N 轮一起送模型
+    max-windows: 6             # WINDOW_ONLY 型单规则最多送入的证据窗口数（控 token）
   ingestion:
-    chunk-size: 100       # 单分片目标长度（字符）
-    chunk-overlap: 30     # 相邻分片重叠长度
     cleaning-strategy: basic      # 清洗策略：basic | minimal | html
     splitting-strategy: dialogue # 分片策略：recursive | token | fixed | dialogue
+    chunk-size: 100       # 单分片目标长度（字符）
+    chunk-overlap: 30     # 相邻分片重叠长度
     token-chunk-size: 800         # token 分片策略的目标 token 数
     token-min-chunk-size: 100     # token 分片策略的最小 token 数
     # 单文档上限由 IngestRequest 的 @Size 校验控制（500000 字符）
