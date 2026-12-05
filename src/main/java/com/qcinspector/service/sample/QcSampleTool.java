@@ -42,7 +42,7 @@ public class QcSampleTool {
 
     public QcSampleTool(QcSampleMapper sampleMapper,
                         EmbeddingModel embeddingModel,
-                        @Value("${qc.sample.embed-batch-size:16}") int embedBatchSize) {
+                        @Value("${qc.sample.embed-batch-size}") int embedBatchSize) {
         this.sampleMapper = sampleMapper;
         this.embeddingModel = embeddingModel;
         this.embedBatchSize = embedBatchSize;

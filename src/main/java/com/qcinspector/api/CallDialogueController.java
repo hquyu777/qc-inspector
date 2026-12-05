@@ -44,7 +44,7 @@ public class CallDialogueController {
 
     /**
      * 规则召回（工作流：录音切片 → 角色过滤（仅营业员话语）→ 批量向量化 → 规则级聚合判定）：
-     * ruleCodes = 聚合召回规则（maxSim ≥ 0.88 单句强命中，或 maxSim ≥ 0.70 且 ≥2 句佐证）∪ 必检规则；
+     * ruleCodes = 聚合召回规则（maxSim ≥ 0.9 单句强命中，或 maxSim ≥ 0.8 且 ≥2 句佐证）∪ 必检规则；
      * matches = 已召回规则的句子级明细（seq/对话句/样例句/相似度，降序）；
      * ruleStats = 候选池内每条规则的聚合值与召回结论（调参观测）。单号不存在返回 400。
      */
@@ -54,9 +54,8 @@ public class CallDialogueController {
     }
 
     /**
-     * 触发规则判定（异步，工作流：规则召回 → 按 strategy 分流判定 → qc_result 落库 + qc_call 汇总回写）：
-     * 立即返回 status=JUDGING；后台线程执行（分钟级长流程，不占用 HTTP 请求线程——
-     * 客户端断开会中断线程导致全部 UNKNOWN）。判定中重复触发返回 400。
+     * 触发规则判定（异步）：立即返回 status=JUDGING，后台线程执行「召回 → 分流判定 → 校验 → 落库」。
+     * 判定为分钟级长流程，异步可避免 HTTP 超时；判定中重复触发返回 400。
      */
     @PostMapping("/{orderId}/judgment")
     public JudgmentResult startJudgment(@PathVariable String orderId) {

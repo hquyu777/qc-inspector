@@ -8,6 +8,10 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 20MB
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 300s     # 判定为长耗时调用（读全文 + 推理模型），放宽读超时，避免中途被判空
   config:
     # 本地敏感配置（API Key 等）放 application-local.yml（已 gitignore），加载后覆盖本文件占位符
     import: optional:classpath:application-local.yml
@@ -24,7 +28,7 @@ spring:
       chat:
         completions-path: /chat/completions
         options:
-          model: ${OPENAI_CHAT_MODEL:glm-5.3-flash}
+          model: ${OPENAI_CHAT_MODEL:glm-4-flash}
           temperature: 0.2
       embedding:
         embeddings-path: /embeddings
@@ -80,9 +84,12 @@ qc:
       support-similarity: 0.8 # 支撑命中下限（候选池只收 sim ≥ 此值的比对）
       support-count: 2         # 支撑命中所需的不同对话句数
   judge:                       # 规则判定（RuleJudgeService）
-    precise-window: 3          # PRECISE 型位置窗口：关键词须出现在首尾各 N 轮（营业员话语）
-    context-window: 3          # WINDOW_ONLY 型证据窗口半径：召回种子句前后各 N 轮一起送模型
+    precise-window: 3          # PRECISE 型默认位置窗口：关键词须出现在首尾各 N 句（规则可用 position_window 覆盖）
+    context-window: 3          # WINDOW_ONLY 型证据窗口半径：召回种子句前后各 N 句一起送模型
     max-windows: 6             # WINDOW_ONLY 型单规则最多送入的证据窗口数（控 token）
+    merge-llm-only: true       # 读全文的 LLM_ONLY 规则合并为一次调用（默认开启；false 仅用于对照实验）
+  eval:
+    corpus-dir: ${QC_EVAL_CORPUS_DIR:}   # 评测用扩展单目录（含「不规范类型」标注的 txt）；为空时评测接口报错
   ingestion:
     cleaning-strategy: basic      # 清洗策略：basic | minimal | html
     splitting-strategy: dialogue # 分片策略：recursive | token | fixed | dialogue

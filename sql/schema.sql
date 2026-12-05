@@ -1,6 +1,6 @@
 -- ============================================================
 -- qc-inspector 数据库结构（DDL 唯一权威来源）
--- 版本 v1.4 / 2026-12-01
+-- 版本 v1.6 / 2026-12-02
 -- ------------------------------------------------------------
 -- 用法：DBeaver 里整段执行。全文件幂等，可重复运行。
 -- 说明：其他文档（README / 设计说明 / 每日细则）中的 DDL 均为片段摘录，
@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS qc_rule (
     severity     smallint     DEFAULT 3,
     weight       numeric(4,2) DEFAULT 1.0,
     enabled      boolean      DEFAULT true,
+    position_window smallint  NOT NULL DEFAULT 3,
     status_cd    smallint     NOT NULL DEFAULT 1000,
     CONSTRAINT ck_qc_rule_status_cd CHECK (status_cd IN (1000, 2000))
 );
@@ -40,13 +41,14 @@ COMMENT ON COLUMN qc_rule.code         IS '规则编码，主键。格式 R + �
 COMMENT ON COLUMN qc_rule.name         IS '规则名称。必须与质检标注中的违规类型名一致（如「未告知资费」），评测按名称对齐，不一致会导致召回率算错且不报错';
 COMMENT ON COLUMN qc_rule.category     IS '规则分类。取值：服务规范 / 营销规范 / 合规。仅用于分组统计与报告展示，不参与判定';
 COMMENT ON COLUMN qc_rule.detect_type  IS '检测类型。取值：PRECISE 精确型（位置固定，如开场语）/ APPEAR 出现型（说了某类话）/ MISSING 缺失型（该说没说）/ TEMPORAL 时序型（先后顺序错）/ DEGREE 程度型（主观判断）';
-COMMENT ON COLUMN qc_rule.strategy     IS '执行策略。取值：KEYWORD_ONLY 仅正则不调模型（0 token）/ DUAL 关键词预筛后读证据窗口交模型确认（约 600 token）/ LLM_ONLY 直接读全文或窗口交模型判定（600-2600 token）';
-COMMENT ON COLUMN qc_rule.keywords     IS '关键词数组（text[]）。PRECISE 用于位置判定（如前3轮是否出现问候语）；APPEAR 用于预筛命中句；MISSING / TEMPORAL 故意留空，写法 ARRAY[]::text[]';
+COMMENT ON COLUMN qc_rule.strategy     IS '执行策略。取值：KEYWORD_ONLY 仅正则不调模型（0 token，须 always_check=true）/ WINDOW_ONLY 以召回命中句为种子开证据窗口交模型确认（约 600-1800 token，须 always_check=false）/ LLM_ONLY 直接读全文交模型判定（约 2600 token，通常 always_check=true）。取值与 qc_result.strategy 保持一致';
+COMMENT ON COLUMN qc_rule.keywords     IS '关键词数组（text[]）。仅 KEYWORD_ONLY 策略使用：PRECISE 用于位置判定（如前3轮是否出现问候语）。WINDOW_ONLY 已改为由召回命中句开证据窗口，关键词不参与判定；MISSING / TEMPORAL / DEGREE 故意留空，写法 ARRAY[]::text[]';
 COMMENT ON COLUMN qc_rule.judge_prompt IS '判定口径，作为 system prompt 直接喂给模型。须包含三部分：什么算违规、什么不算违规、是否只统计坐席发言。只写「是否XX」会导致模型乱判';
-COMMENT ON COLUMN qc_rule.always_check IS '是否每单必检，不依赖检索召回。默认 false。MISSING / TEMPORAL / DEGREE 应为 true，因为其证据不在任何单句上，向量检索召不回。当前 6 条为 true';
+COMMENT ON COLUMN qc_rule.always_check IS '是否每单必检，不依赖检索召回。配置约束：KEYWORD_ONLY 须为 true（0 token，且"没说过某句话"无语义可召回）；WINDOW_ONLY 须为 false（设为 true 时召回 SQL 会排除它，永远拿不到窗口种子，静默判 MISS）；LLM_ONLY 视情况（MISSING / TEMPORAL / DEGREE 为 true）。当前 8 条为 true：R101/R102（KEYWORD_ONLY）+ 6 条 LLM_ONLY';
 COMMENT ON COLUMN qc_rule.severity     IS '严重程度，1-5，5 最严重。仅用于报告排序与展示，不参与扣分计算';
 COMMENT ON COLUMN qc_rule.weight       IS '扣分权重，默认 1.0。多条规则命中时按此累加；Demo 阶段可各规则独立展示不汇总';
 COMMENT ON COLUMN qc_rule.enabled      IS '是否启用，默认 true。false 时不进入判定流程，也不进候选集';
+COMMENT ON COLUMN qc_rule.position_window IS 'PRECISE 型位置窗口：关键词须出现在首尾各 N 句内（按 seq 计，用户句占位）。默认 3；R101 取 3、R102 取 2。非 PRECISE 规则忽略此值';
 COMMENT ON COLUMN qc_rule.status_cd    IS '逻辑状态标记：1000=有效，2000=失效（逻辑删除）。默认 1000。查询须按 status_cd = 1000 过滤（MyBatis-Plus 全局逻辑删除已接入：BaseMapper 自动过滤，手写 SQL 手动过滤）';
 
 
@@ -159,12 +161,14 @@ CREATE TABLE IF NOT EXISTS qc_result (
     latency_ms  bigint,
     created_at  timestamptz DEFAULT now(),
     status_cd   smallint    NOT NULL DEFAULT 1000,
-    CONSTRAINT ck_qc_result_status_cd CHECK (status_cd IN (1000, 2000)),
-    CONSTRAINT uk_result_call_rule UNIQUE (call_id, rule_code)
+    CONSTRAINT ck_qc_result_status_cd CHECK (status_cd IN (1000, 2000))
 );
 
 CREATE INDEX IF NOT EXISTS idx_result_call  ON qc_result(call_id);
 CREATE INDEX IF NOT EXISTS idx_result_order ON qc_result(order_id);
+-- 部分唯一索引：只约束有效行，使重判「先删后插」不与已失效（status_cd=2000）的历史行冲突
+CREATE UNIQUE INDEX IF NOT EXISTS uk_result_call_rule
+    ON qc_result (call_id, rule_code) WHERE status_cd = 1000;
 
 COMMENT ON TABLE  qc_result IS '明细判定结果：每次判定一条规则一行，重判覆盖（先删后插）。判定汇总冗余在 qc_call（hit_count/score），列表页只读主表，详情页 join 本表';
 COMMENT ON COLUMN qc_result.call_id    IS '受理单主键，外键指向 qc_call.id';
@@ -207,6 +211,11 @@ COMMENT ON COLUMN qc_result.status_cd  IS '逻辑状态标记：1000=有效，20
 --                   因此 status_cd=2000 后同一业务键（order_id / rule_code+content_hash）
 --                   仍不可重新插入；如需支持重建，后续再改部分唯一索引
 --
+-- v1.6  2026-12-02  ① qc_rule 新增 position_window smallint NOT NULL DEFAULT 3
+--                   （PRECISE 型位置窗口，按 seq 计；R102 取 2，其余默认 3）
+--                   ② qc_result 的 uk_result_call_rule 由普通唯一约束改为部分唯一索引
+--                   （WHERE status_cd = 1000），修复重判「先删后插」与失效历史行冲突
+--
 -- 附注 A（v1.0 → v1.1 升级，已建过旧表时手工执行一次）：
 --   ALTER TABLE qc_sample ALTER COLUMN label TYPE varchar(16);
 --
@@ -231,6 +240,12 @@ COMMENT ON COLUMN qc_result.status_cd  IS '逻辑状态标记：1000=有效，20
 --   ALTER TABLE qc_result ALTER COLUMN order_id SET NOT NULL;
 --   CREATE INDEX IF NOT EXISTS idx_result_order ON qc_result(order_id);
 --
+-- 附注 E（v1.5 → v1.6 升级，已建过旧表时手工执行一次）：
+--   ALTER TABLE qc_rule ADD COLUMN position_window smallint NOT NULL DEFAULT 3;
+--   COMMENT ON COLUMN qc_rule.position_window IS 'PRECISE 型位置窗口：关键词须出现在首尾各 N 句内（按 seq 计，用户句占位）。默认 3；R101 取 3、R102 取 2。非 PRECISE 规则忽略此值';
+--   UPDATE qc_rule SET position_window = 2 WHERE code = 'R102';
+--   ALTER TABLE qc_result DROP CONSTRAINT uk_result_call_rule;
+--   CREATE UNIQUE INDEX IF NOT EXISTS uk_result_call_rule ON qc_result (call_id, rule_code) WHERE status_cd = 1000;
 --
 -- 已建（v1.5 定稿，原「待建」条目移除）：
 --   qc_result  明细判定结果，一条规则一行：call_id(外键)/order_id(冗余单号)/rule_code/rule_name/

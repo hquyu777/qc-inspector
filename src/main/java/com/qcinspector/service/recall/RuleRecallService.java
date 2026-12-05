@@ -57,11 +57,11 @@ public class RuleRecallService {
                              EmbeddingModel embeddingModel,
                              QcSampleMapper sampleMapper,
                              QcRuleMapper ruleMapper,
-                             @Value("${qc.recall.embed-batch-size:64}") int embedBatchSize,
-                             @Value("${qc.recall.exclude-roles:用户}") String excludeRoles,
-                             @Value("${qc.recall.aggregation.strong-similarity:0.88}") double strongSimilarity,
-                             @Value("${qc.recall.aggregation.support-similarity:0.70}") double supportSimilarity,
-                             @Value("${qc.recall.aggregation.support-count:2}") int supportCount) {
+                             @Value("${qc.recall.embed-batch-size}") int embedBatchSize,
+                             @Value("${qc.recall.exclude-roles}") String excludeRoles,
+                             @Value("${qc.recall.aggregation.strong-similarity}") double strongSimilarity,
+                             @Value("${qc.recall.aggregation.support-similarity}") double supportSimilarity,
+                             @Value("${qc.recall.aggregation.support-count}") int supportCount) {
         this.turnParser = turnParser;
         this.embeddingModel = embeddingModel;
         this.sampleMapper = sampleMapper;

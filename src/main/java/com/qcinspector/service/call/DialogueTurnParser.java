@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  *  3. {@link #parseByOrderId(String)} —— 按受理单号查 qc_call.object_key，从 MinIO 取原文解析
  *  4. {@link #parseById(long)}        —— 按 qc_call 主键 id 查 object_key，从 MinIO 取原文解析
  * <pre>
- * 营业员1：您好，中国移动XX营业厅，请问您需要办理什么业务？
+ * 营业员1：您好，请问您需要办理什么业务？
  * 顾客1：我想把套餐降一下……
  * </pre>
  *

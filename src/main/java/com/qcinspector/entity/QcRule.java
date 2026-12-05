@@ -24,9 +24,9 @@ public class QcRule {
     private String category;
     /** 检测类型：PRECISE / APPEAR / MISSING / TEMPORAL / DEGREE */
     private String detectType;
-    /** 执行策略：KEYWORD_ONLY / DUAL / LLM_ONLY */
+    /** 执行策略：KEYWORD_ONLY / WINDOW_ONLY / LLM_ONLY */
     private String strategy;
-    /** 关键词数组（PRECISE 位置判定 / DUAL 预筛命中句） */
+    /** 关键词数组（仅 KEYWORD_ONLY 使用；WINDOW_ONLY 的关键词只作人工参考） */
     @TableField(typeHandler = TextArrayTypeHandler.class)
     private List<String> keywords;
     /** 判定口径，作为 system prompt */
@@ -39,6 +39,8 @@ public class QcRule {
     private BigDecimal weight;
     /** 是否启用 */
     private Boolean enabled;
+    /** PRECISE 型位置窗口：关键词须出现在首尾各 N 句内；默认 3，R102 取 2 */
+    private Integer positionWindow;
     /** 逻辑状态标记：1000=有效，2000=失效（MP 全局逻辑删除自动过滤） */
     private Integer statusCd;
 
@@ -64,6 +66,8 @@ public class QcRule {
     public void setWeight(BigDecimal weight) { this.weight = weight; }
     public Boolean getEnabled() { return enabled; }
     public void setEnabled(Boolean enabled) { this.enabled = enabled; }
+    public Integer getPositionWindow() { return positionWindow; }
+    public void setPositionWindow(Integer positionWindow) { this.positionWindow = positionWindow; }
     public Integer getStatusCd() { return statusCd; }
     public void setStatusCd(Integer statusCd) { this.statusCd = statusCd; }
 }

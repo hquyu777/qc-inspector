@@ -6,7 +6,6 @@ import com.qcinspector.service.recall.RecallMatchRow;
 import com.qcinspector.service.recall.RuleRecallStatRow;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
-
 import java.util.List;
 
 /** qc_sample 数据访问（MyBatis-Plus BaseMapper；embedding 经 setSql CAST 写入，不在实体中） */
@@ -64,4 +63,18 @@ public interface QcSampleMapper extends BaseMapper<QcSample> {
                                             @Param("sep") String sep,
                                             @Param("ruleCodes") String ruleCodes,
                                             @Param("supportSim") double supportSim);
+
+    /**
+     * few-shot 样例：按规则批量取有效样例（正负例混排，VIOLATION 在前），供判定 prompt 参考。
+     * 一次查询取回全部候选规则的样例，避免逐规则查库；每规则取几条由调用方裁剪。
+     *
+     * @param ruleCodes 规则编号串，',' 分隔
+     * @return 样例列表（ruleCode / content / label），按规则、label 降序、id 升序
+     */
+    @Select("SELECT rule_code AS \"ruleCode\", content, label "
+            + "FROM qc_sample "
+            + "WHERE rule_code = ANY(string_to_array(#{ruleCodes}, ',')) "
+            + "AND status_cd = 1000 "
+            + "ORDER BY rule_code, label DESC, id")
+    List<QcSample> selectSamplesByRules(@Param("ruleCodes") String ruleCodes);
 }
