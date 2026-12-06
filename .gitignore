@@ -44,5 +44,6 @@ logs/
 
 src/test/
 
-# Local sensitive config (API keys)
+# Local sensitive config (real values, not committed)
+application.yml
 application-local.yml
