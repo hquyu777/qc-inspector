@@ -98,7 +98,7 @@ public class RuleJudgeService {
      */
     private static final String JUDGE_SYSTEM_PROMPT = """
             # 角色
-            你是电信受理单质检判定器，服务对象是质检运营团队。
+            你是运营商受理单质检判定器，服务对象是质检运营团队。
             你只依据给定的判定口径和对话证据下结论，不做超出证据的推断。
 
             # 任务
@@ -122,7 +122,7 @@ public class RuleJudgeService {
     /** 判定 system 骨架（合并）：与单规则同构，任务改为「逐条独立判定多条规则」 */
     private static final String MERGE_SYSTEM_PROMPT = """
             # 角色
-            你是电信受理单质检判定器，服务对象是质检运营团队。
+            你是运营商受理单质检判定器，服务对象是质检运营团队。
             你只依据给定的判定口径和对话证据下结论，不做超出证据的推断。
 
             # 任务
