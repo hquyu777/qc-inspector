@@ -103,7 +103,7 @@ public class MinioStorageService {
                 log.info("MinIO 桶 {} 就绪", bucket);
             }
         } catch (Exception e) {
-            throw new IllegalStateException("MinIO 连接或建桶失败（endpoint/密钥见 application-local.yml）: " + e.getMessage(), e);
+            throw new IllegalStateException("MinIO 连接或建桶失败（检查 application.yml 的 qc.minio 配置或 MINIO_* 环境变量）: " + e.getMessage(), e);
         }
     }
 }

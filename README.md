@@ -7,6 +7,15 @@
 ## 技术栈
 - Spring Boot 3.5.16 / Spring AI 1.1.8 / Java 21 / Maven 3.9.9
 
+## 配置
+首次运行前复制配置模板，按实际环境填写数据库、MinIO 与模型 Key：
+
+```powershell
+Copy-Item src\main\resources\application-example.yml src\main\resources\application.yml
+```
+
+需要填写 `spring.datasource`（PG 连接）、`qc.minio`（endpoint / access-key / secret-key）、`spring.ai.openai.api-key`（智谱 GLM）。也可不改文件，用环境变量 `PG_URL` / `PG_USERNAME` / `PG_PASSWORD` / `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `OPENAI_API_KEY` 覆盖。
+
 ## 构建与运行
 系统已默认 JDK 21，直接使用 mvn 即可：
 
